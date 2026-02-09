@@ -547,7 +547,7 @@ export default function Home() {
         .map((color, index) => (locked[index] ? color : null))
         .filter((color): color is string => Boolean(color));
 
-      const response = await fetch("/api/generate", {
+      const response = await fetch("api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
