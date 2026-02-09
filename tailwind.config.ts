@@ -5,8 +5,9 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        body: ["\"Source Sans 3\"", "sans-serif"],
-        serif: ["\"Merriweather\"", "serif"],
+        body: ["var(--font-body)", "sans-serif"],
+        display: ["var(--font-display)", "sans-serif"],
+        footer: ["var(--font-footer)", "sans-serif"],
       },
       boxShadow: {
         glow: "0 0 0 1px rgba(255,255,255,0.25), 0 8px 20px rgba(0,0,0,0.12)",

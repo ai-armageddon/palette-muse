@@ -4,6 +4,9 @@
 
 :root {
   color-scheme: light;
+  --font-body: "Segoe UI", "Avenir Next", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-display: "Avenir Next", "Segoe UI", "Trebuchet MS", sans-serif;
+  --font-footer: "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
 
 * {

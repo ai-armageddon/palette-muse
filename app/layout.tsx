@@ -1,27 +1,15 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { Source_Sans_3, Merriweather } from "next/font/google";
-
-const sourceSans = Source_Sans_3({
-  subsets: ["latin"],
-  variable: "--font-body",
-});
-
-const merriweather = Merriweather({
-  subsets: ["latin"],
-  variable: "--font-fraunces",
-  weight: ["300", "400", "700"],
-});
 
 export const metadata: Metadata = {
   title: "Palette Muse - AI Color Palette Generator",
   description: "AI-powered palette generator with manual tweaking, export tools, and palette history.",
-  metadataBase: new URL("https://palettemuse.app"),
+  metadataBase: new URL("https://jeremyboulerice.com"),
   openGraph: {
     title: "Palette Muse - AI Color Palette Generator",
     description:
       "AI-powered palette generator with manual tweaking, export tools, and palette history.",
-    url: "https://palettemuse.app",
+    url: "https://jeremyboulerice.com/paletteMuse",
     siteName: "Palette Muse",
     images: [
       {
@@ -48,7 +36,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${sourceSans.variable} ${merriweather.variable}`}>
+    <html lang="en">
       <body>{children}</body>
     </html>
   );
