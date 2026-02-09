@@ -1,0 +1,74 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-body), "Source Sans 3", sans-serif;
+  background: radial-gradient(circle at top, #f7f7f5 0%, #fbfbfa 40%, #f1f1ef 100%);
+  color: #111111;
+  line-height: 1.6;
+}
+
+::selection {
+  background: #111827;
+  color: #f9fafb;
+}
+
+.glass {
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+}
+
+.swatch-ring {
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.12);
+}
+
+.grid-lines {
+  background-image: linear-gradient(rgba(0, 0, 0, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.06) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+@keyframes floatIn {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes softPulse {
+  0%,
+  100% {
+    opacity: 0.9;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.animate-float-in {
+  animation: floatIn 0.5s ease-out both;
+}
+
+.animate-soft-pulse {
+  animation: softPulse 1.2s ease-in-out both;
+}
