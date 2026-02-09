@@ -87,10 +87,11 @@ const parsePalettePayload = (
 
 export async function POST(request: Request) {
   try {
-    const { prompt, locked, colorCount } = (await request.json()) as {
+    const { prompt, locked, colorCount, beautyMode } = (await request.json()) as {
       prompt: string;
       locked?: string[];
       colorCount?: number;
+      beautyMode?: boolean;
     };
 
     if (!prompt || typeof prompt !== "string" || !prompt.trim()) {
@@ -108,10 +109,13 @@ export async function POST(request: Request) {
     const requestedCount = typeof colorCount === "number" ? colorCount : 5;
 
     const clampedCount = Math.min(Math.max(Math.floor(requestedCount), 3), 8);
+    const beautyInstruction = beautyMode
+      ? "\nStyle constraints: use a complementary + split-complementary harmony. Colors must feel polished, distinct, and high-contrast enough for UI usage. Avoid muddy or low-energy palettes unless explicitly requested."
+      : "";
 
     const userPrompt = `Prompt: ${prompt}\nGenerate exactly ${clampedCount} colors.\nLocked colors (must remain unchanged if present): ${
       lockedColors.length ? lockedColors.join(", ") : "none"
-    }\nReturn JSON only with keys: name, description, colors.`;
+    }${beautyInstruction}\nReturn JSON only with keys: name, description, colors.`;
 
     const configuredModel = process.env.GROQ_MODEL?.trim();
     const modelCandidates = Array.from(

@@ -17,6 +17,9 @@ const HISTORY_LIMIT = 8;
 const STORAGE_HISTORY_KEY = "palette-muse-history";
 const STORAGE_FAVORITES_KEY = "palette-muse-favorites";
 const WATERMARK_LINK = "https://jeremyboulerice.com/paletteMuse";
+const BEAUTY_SCHEME_ANGLES = [0, 180, 30, -30, 150, -150, 60, -60];
+const BEAUTY_SAT_TARGETS = [74, 62, 78, 66, 72, 64, 76, 68];
+const BEAUTY_VAL_TARGETS = [90, 74, 84, 70, 86, 72, 82, 68];
 
 const DEFAULT_PALETTE = {
   name: "Aurora Ember",
@@ -109,6 +112,57 @@ const parseStoredPalettes = (raw: string | null): StoredPalette[] => {
   }
 };
 
+const clampNumber = (value: number, min: number, max: number) =>
+  Math.min(Math.max(value, min), max);
+
+const wrapHue = (hue: number) => ((hue % 360) + 360) % 360;
+
+const beautifyPaletteColors = (colors: string[], lockedState: boolean[]) => {
+  if (colors.length === 0) return colors;
+
+  const unlockedIndices = colors
+    .map((_, index) => index)
+    .filter((index) => !lockedState[index]);
+
+  if (unlockedIndices.length === 0) {
+    return colors.map((color) => normalizeHex(color));
+  }
+
+  const slotByIndex = Array.from({ length: colors.length }, () => -1);
+  unlockedIndices.forEach((index, slot) => {
+    slotByIndex[index] = slot;
+  });
+
+  const firstLocked = colors.findIndex((_, index) => lockedState[index]);
+  const anchorIndex = firstLocked === -1 ? unlockedIndices[0] : firstLocked;
+  const anchorHue = wrapHue(rgbToHsv(hexToRgb(colors[anchorIndex])).h);
+
+  return colors.map((color, index) => {
+    if (lockedState[index]) return normalizeHex(color);
+    const slot = slotByIndex[index];
+    if (slot < 0) return normalizeHex(color);
+
+    const original = rgbToHsv(hexToRgb(color));
+    const targetHue =
+      wrapHue(anchorHue + BEAUTY_SCHEME_ANGLES[slot % BEAUTY_SCHEME_ANGLES.length]);
+    const harmonized = {
+      h: targetHue,
+      s: clampNumber(
+        original.s * 0.2 + BEAUTY_SAT_TARGETS[slot % BEAUTY_SAT_TARGETS.length] * 0.8,
+        52,
+        88
+      ),
+      v: clampNumber(
+        original.v * 0.2 + BEAUTY_VAL_TARGETS[slot % BEAUTY_VAL_TARGETS.length] * 0.8,
+        58,
+        96
+      ),
+    };
+
+    return hsvToHex(harmonized);
+  });
+};
+
 const createCanvasPng = (palette: Palette) => {
   const width = 1600;
   const height = 900;
@@ -153,6 +207,7 @@ const createCanvasPng = (palette: Palette) => {
 
 export default function Home() {
   const [prompt, setPrompt] = useState("warm sunset vibes");
+  const [beautyMode, setBeautyMode] = useState(false);
   const [palette, setPalette] = useState<Palette>(DEFAULT_PALETTE);
   const [locked, setLocked] = useState<boolean[]>(
     createLockState(DEFAULT_PALETTE_SIZE)
@@ -426,13 +481,19 @@ export default function Home() {
   };
 
   const handleRandomize = () => {
-    const nextColors = palette.colors.map((color, index) =>
+    const randomColors = palette.colors.map((color, index) =>
       locked[index] ? color : randomHex()
     );
+    const nextColors = beautyMode
+      ? beautifyPaletteColors(randomColors, locked)
+      : randomColors;
+
     applyPaletteChange(
       {
-        name: "Random Bloom",
-        description: "A spontaneous mix for quick exploration.",
+        name: beautyMode ? "Beautiful Harmony" : "Random Bloom",
+        description: beautyMode
+          ? "Complementary and split-complementary harmony for polished palettes."
+          : "A spontaneous mix for quick exploration.",
         colors: nextColors,
       },
       { withHistory: true }
@@ -493,6 +554,7 @@ export default function Home() {
           prompt,
           locked: lockedColors,
           colorCount: palette.colors.length,
+          beautyMode,
         }),
       });
 
@@ -520,12 +582,17 @@ export default function Home() {
         locked[index] ? palette.colors[index] : color
       );
 
+      const finalColors = beautyMode
+        ? beautifyPaletteColors(nextColors, locked)
+        : nextColors;
+
       applyPaletteChange(
         {
-          name: data.name || "Generated Palette",
-          description:
-            data.description || "An AI-generated palette from your prompt.",
-          colors: nextColors,
+          name: data.name || (beautyMode ? "Beautiful Harmony" : "Generated Palette"),
+          description: beautyMode
+            ? "Complementary and split-complementary harmony tuned for visual balance."
+            : data.description || "An AI-generated palette from your prompt.",
+          colors: finalColors,
         },
         {
           lockState: locked,
@@ -534,7 +601,7 @@ export default function Home() {
         }
       );
 
-      setStatus("Palette ready.");
+      setStatus(beautyMode ? "Beautiful palette ready." : "Palette ready.");
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Something went wrong. Try again.";
@@ -679,24 +746,46 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="flex flex-col gap-3 md:flex-row md:items-center">
-            <input
-              value={prompt}
-              onChange={(event) => setPrompt(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter") return;
-                event.preventDefault();
-                handleGenerate();
-              }}
-              placeholder="Describe a mood or style"
-              className="flex-1 rounded-2xl border border-neutral-200 bg-white/80 px-5 py-4 text-base focus:border-neutral-800 focus:outline-none"
-            />
-            <div className="flex flex-wrap gap-3">
-              <div className="flex w-full items-center gap-2 sm:w-auto">
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+              <input
+                value={prompt}
+                onChange={(event) => setPrompt(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter") return;
+                  event.preventDefault();
+                  handleGenerate();
+                }}
+                placeholder="Describe a mood or style"
+                className="w-full rounded-2xl border border-neutral-200 bg-white/80 px-5 py-3.5 text-base focus:border-neutral-800 focus:outline-none lg:flex-1"
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={handleGenerate}
+                  disabled={isLoading}
+                  className="rounded-2xl bg-neutral-900 px-5 py-3 text-[11px] uppercase tracking-[0.14em] text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-neutral-700 disabled:cursor-not-allowed"
+                >
+                  {isLoading ? "Generating" : "Generate"}
+                </button>
+                <button
+                  onClick={() => setBeautyMode((prev) => !prev)}
+                  className={`rounded-2xl border px-5 py-3 text-[11px] uppercase tracking-[0.14em] transition-all duration-200 hover:-translate-y-0.5 ${
+                    beautyMode
+                      ? "border-neutral-900 bg-neutral-900 text-white"
+                      : "border-neutral-400 bg-neutral-100 text-neutral-900 hover:border-neutral-900"
+                  }`}
+                >
+                  Beautiful {beautyMode ? "On" : "Off"}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-2">
                 <button
                   onClick={handleUndo}
                   disabled={undoStack.length === 0}
-                  className="flex h-11 w-11 items-center justify-center rounded-2xl border border-neutral-400 bg-neutral-100 text-neutral-900 transition-all duration-200 hover:-translate-y-0.5 hover:border-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex h-10 w-10 items-center justify-center rounded-2xl border border-neutral-400 bg-neutral-100 text-neutral-900 transition-all duration-200 hover:-translate-y-0.5 hover:border-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
                   aria-label="Undo"
                 >
                   <svg
@@ -714,7 +803,7 @@ export default function Home() {
                 <button
                   onClick={handleRedo}
                   disabled={redoStack.length === 0}
-                  className="flex h-11 w-11 items-center justify-center rounded-2xl border border-neutral-400 bg-neutral-100 text-neutral-900 transition-all duration-200 hover:-translate-y-0.5 hover:border-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex h-10 w-10 items-center justify-center rounded-2xl border border-neutral-400 bg-neutral-100 text-neutral-900 transition-all duration-200 hover:-translate-y-0.5 hover:border-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
                   aria-label="Redo"
                 >
                   <svg
@@ -731,22 +820,22 @@ export default function Home() {
                 </button>
               </div>
 
-              <div className="flex w-full items-center justify-between gap-2 rounded-2xl border border-neutral-300 bg-white px-3 py-2 sm:w-auto">
+              <div className="flex items-center justify-between gap-2 rounded-2xl border border-neutral-300 bg-white px-3 py-1.5">
                 <button
                   onClick={handleRemoveColor}
                   disabled={paletteSize <= MIN_PALETTE_SIZE}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-neutral-300 text-sm text-neutral-700 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex h-7 w-7 items-center justify-center rounded-full border border-neutral-300 text-sm text-neutral-700 disabled:cursor-not-allowed disabled:opacity-40"
                   aria-label="Remove color"
                 >
                   -
                 </button>
-                <span className="min-w-24 text-center text-[11px] uppercase tracking-[0.2em] text-neutral-700">
+                <span className="min-w-24 text-center text-[11px] uppercase tracking-[0.14em] text-neutral-700">
                   {paletteSize} Colors
                 </span>
                 <button
                   onClick={handleAddColor}
                   disabled={paletteSize >= MAX_PALETTE_SIZE}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-neutral-300 text-sm text-neutral-700 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex h-7 w-7 items-center justify-center rounded-full border border-neutral-300 text-sm text-neutral-700 disabled:cursor-not-allowed disabled:opacity-40"
                   aria-label="Add color"
                 >
                   +
@@ -754,15 +843,8 @@ export default function Home() {
               </div>
 
               <button
-                onClick={handleGenerate}
-                disabled={isLoading}
-                className="w-full rounded-2xl bg-neutral-900 px-6 py-4 text-xs uppercase tracking-[0.2em] text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-neutral-700 disabled:cursor-not-allowed sm:w-auto"
-              >
-                {isLoading ? "Generating" : "Generate"}
-              </button>
-              <button
                 onClick={handleRandomize}
-                className="w-full rounded-2xl border border-neutral-400 bg-neutral-100 px-6 py-4 text-xs uppercase tracking-[0.2em] text-neutral-900 transition-all duration-200 hover:-translate-y-0.5 hover:border-neutral-900 sm:w-auto"
+                className="rounded-2xl border border-neutral-400 bg-neutral-100 px-5 py-3 text-[11px] uppercase tracking-[0.14em] text-neutral-900 transition-all duration-200 hover:-translate-y-0.5 hover:border-neutral-900"
               >
                 Randomize
               </button>
@@ -771,6 +853,9 @@ export default function Home() {
 
           <p className="text-[11px] uppercase tracking-[0.2em] text-neutral-700">
             Palette size range: {MIN_PALETTE_SIZE} to {MAX_PALETTE_SIZE} colors.
+          </p>
+          <p className="text-[11px] uppercase tracking-[0.2em] text-neutral-700">
+            Beautiful Mode favors complementary, high-harmony palettes.
           </p>
 
           {status && (
